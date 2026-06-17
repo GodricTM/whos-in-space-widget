@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Who's in Space</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Helvetica Neue", Arial, system-ui, sans-serif; color: #e7eefc;
+    background: radial-gradient(120% 120% at 70% 0%, #0b1426 0%, #060a14 55%, #03050b 100%);
+    height: 100vh; overflow: hidden;
+  }
+  .mono { font-family: "SF Mono", "Roboto Mono", ui-monospace, Menlo, Consolas, monospace; }
+  #stars { position: fixed; inset: 0; z-index: 0; }
+  #wrap { position: relative; z-index: 1; height: 100%; padding: 6vh 6vw 5vh;
+          display: flex; flex-direction: column; }
+  header { display: flex; align-items: flex-end; justify-content: space-between; gap: 4vw; }
+  #count { font-size: 13vh; font-weight: 200; line-height: .85; letter-spacing: -.03em;
+           font-variant-numeric: tabular-nums; }
+  #count .lbl { display: block; font-size: 2.3vh; font-weight: 400; letter-spacing: .34em;
+                text-transform: uppercase; color: #6f86ac; margin-top: 1.6vh; }
+  #tag { text-align: right; font-size: 1.9vh; letter-spacing: .3em; text-transform: uppercase;
+         color: #6f86ac; line-height: 1.9; }
+  #tag .dot { color: #58e0a0; }
+  #roster { margin-top: 4.5vh; flex: 1; display: grid; gap: 5vw; align-content: start;
+            grid-template-columns: 1fr 1fr; min-height: 0; }
+  .craft .ch { display: flex; align-items: baseline; gap: 1.2vw; padding-bottom: 1.4vh;
+               border-bottom: 1px solid rgba(120,150,200,.22); margin-bottom: 1.8vh; }
+  .craft .ch b { font-size: 3vh; font-weight: 600; letter-spacing: .01em; }
+  .craft .ch span { font-size: 1.8vh; color: #6f86ac; letter-spacing: .12em; }
+  .crew { display: flex; align-items: center; gap: 1.3vw; margin-bottom: 1.7vh; }
+  .crew img { width: 3.4vh; height: 2.3vh; object-fit: cover; border-radius: 2px;
+              box-shadow: 0 0 0 1px rgba(255,255,255,.14); flex: none; background: #1a2740; }
+  .crew .nm { font-size: 2.5vh; font-weight: 500; }
+  .crew .me { font-size: 1.6vh; color: #7c93b8; letter-spacing: .04em; }
+  .crew .days { margin-left: auto; text-align: right; font-size: 2.4vh; font-weight: 600;
+                color: #7ad0ff; font-variant-numeric: tabular-nums; }
+  .crew .days small { display: block; font-size: 1.3vh; color: #6f86ac; font-weight: 400;
+                      letter-spacing: .14em; text-transform: uppercase; }
+  #err { margin: auto; text-align: center; font-size: 3.2vh; color: #9fb0cf; max-width: 70vw; }
+  @media (orientation: portrait) { #roster { grid-template-columns: 1fr; gap: 3vh; } #count { font-size: 10vh; } }
+</style>
+</head>
+<body>
+  <canvas id="stars"></canvas>
+  <div id="wrap">
+    <header>
+      <div id="count">—<span class="lbl">humans off Earth right now</span></div>
+      <div id="tag" class="mono"><span class="dot">●</span> live tracking<br><span id="exp"></span></div>
+    </header>
+    <div id="roster"></div>
+  </div>
+<script>
+  // --- starfield ---
+  (function () {
+    const c = document.getElementById("stars"), ctx = c.getContext("2d");
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function go() {
+      c.width = innerWidth * dpr; c.height = innerHeight * dpr;
+      for (let i = 0; i < 180; i++) {
+        ctx.globalAlpha = 0.15 + Math.random() * 0.6;
+        ctx.fillStyle = "#cdd9f4";
+        ctx.beginPath(); ctx.arc(Math.random() * c.width, Math.random() * c.height,
+          Math.random() * 1.3 * dpr, 0, 7); ctx.fill();
+      }
+    }
+    go(); addEventListener("resize", go);
+  })();
+
+  const roster = document.getElementById("roster");
+  const flag = code => `https://flagcdn.com/w40/${(code || "").toLowerCase()}.png`;
+  const esc = s => (s || "").replace(/[&<>]/g, m => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[m]));
+
+  function fail(msg) {
+    roster.innerHTML = `<div id="err">${msg}</div>`;
+    roster.style.gridTemplateColumns = "1fr";
+  }
+
+  function render(data) {
+    document.getElementById("count").firstChild.textContent = data.number;
+    const exp = data.iss_expedition ? `ISS Expedition ${data.iss_expedition}` : "";
+    document.getElementById("exp").textContent = exp;
+
+    // group: ISS vs Tiangong (China). corquaid marks ISS crew with iss:true.
+    const groups = { "International Space Station": [], "Tiangong": [] };
+    for (const p of data.people) (p.iss ? groups["International Space Station"] : groups["Tiangong"]).push(p);
+
+    roster.innerHTML = "";
+    for (const [station, crew] of Object.entries(groups)) {
+      if (!crew.length) continue;
+      const col = document.createElement("div");
+      col.className = "craft";
+      col.innerHTML = `<div class="ch"><b>${station}</b><span class="mono">${crew.length} aboard</span></div>`;
+      for (const p of crew) {
+        const days = p.days_in_space != null ? p.days_in_space : "—";
+        col.insertAdjacentHTML("beforeend",
+          `<div class="crew">
+             <img src="${flag(p.flag_code)}" alt="" onerror="this.style.visibility='hidden'">
+             <div><div class="nm">${esc(p.name)}</div>
+               <div class="me">${esc(p.agency || p.country || "")}${p.spacecraft ? " · " + esc(p.spacecraft) : ""}</div></div>
+             <div class="days mono">${days}<small>days aloft</small></div>
+           </div>`);
+      }
+      roster.appendChild(col);
+    }
+  }
+
+  async function load() {
+    // Primary: corquaid HTTPS mirror (CORS-enabled, works on GitHub Pages).
+    try {
+      const r = await fetch("https://corquaid.github.io/international-space-station-APIs/JSON/people-in-space.json",
+        { cache: "no-store" });
+      if (!r.ok) throw 0;
+      const d = await r.json();
+      if (d && d.people && d.people.length) { render(d); return; }
+      throw 0;
+    } catch (e) { /* fall through */ }
+    // Fallback: open-notify (HTTP only — works when this page is served over HTTP on a LAN).
+    try {
+      const r = await fetch("http://api.open-notify.org/astros.json", { cache: "no-store" });
+      const d = await r.json();
+      render({
+        number: d.number, iss_expedition: null,
+        people: d.people.map(p => ({ name: p.name, spacecraft: p.craft, iss: p.craft === "ISS" })),
+      });
+    } catch (e) {
+      fail("Can't reach the crew roster right now. It'll refresh automatically.");
+    }
+  }
+  load();
+  setInterval(load, 30 * 60 * 1000); // refresh every 30 min
+</script>
+</body>
+</html>

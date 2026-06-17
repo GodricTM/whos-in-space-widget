@@ -1,0 +1,13 @@
+{
+  "name": "Who's in Space",
+  "description": "Everyone off the planet right now - names, agencies and days aloft, grouped by station. Keyless, live.",
+  "entry": "index.html",
+  "dwellSec": 40,
+  "aspect": "16:9",
+  "category": "Ambient",
+  "author": "GodricTM",
+  "screenshots": ["screenshot.png"],
+  "config": [],
+  "urlParams": {},
+  "permissions": []
+}
